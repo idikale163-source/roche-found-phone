@@ -1,8 +1,8 @@
 {
   "id": "found-phone",
   "name": "捡手机文学",
-  "version": "1.0.1",
-  "description": "高仿真捡手机文学创作台。零内置角色，联动 Roche 角色人设、会话记忆与世界书，支持微信/Kakao/iMessage/极简黑白四种皮肤、实时切换角色发消息、AI 改编生成、AI 生图、角色音色 TTS 试听与高清 PNG 导出（支持预览长按保存相册）。",
+  "version": "1.0.2",
+  "description": "高仿真捡手机文学创作台。零内置角色，联动 Roche 角色人设、会话记忆与世界书，支持微信/Kakao/iMessage/极简黑白四种皮肤、实时切换角色发消息、AI 改编生成、AI 生图、角色音色 TTS 试听与高清 PNG 导出。",
   "author": "温语初",
   "entry": "https://raw.githubusercontent.com/idikale163-source/roche-found-phone/main/roche-found-phone.js",
   "hash": "",
