@@ -159,7 +159,7 @@
       r + " .fp-phone.skin-minimal .fp-row.me .fp-bub{background:#1A1A1A;border-color:#1A1A1A;color:#FFF;}",
       r + " .fp-tr{margin-top:4px;padding-top:4px;border-top:1px dashed rgba(0,0,0,.15);font-size:12px;opacity:.85;}",
       r + " .fp-meta{font-size:10px;color:#667580;white-space:nowrap;}",
-      r + " .fp-img{max-width:190px;border-radius:8px;display:block;}",
+      r + " .fp-img{max-width:190px;border-radius:8px;display:block;cursor:pointer;}",
       r + " .fp-vbtn{border:none;background:transparent;color:inherit;display:inline-flex;align-items:center;gap:5px;cursor:pointer;font-size:13px;padding:0;}",
       r + " .fp-vtxt{margin-top:4px;font-size:12px;opacity:.88;}",
       r + " .fp-comp{background:#F7F8FA;border-top:1px solid rgba(0,0,0,.08);padding:8px 10px;display:flex;flex-direction:column;gap:6px;}",
@@ -171,7 +171,7 @@
       r + " .fp-mm-b{flex:1;min-width:0;}",
       r + " .fp-mm-a{font-weight:700;color:#576B95;font-size:13.5px;margin-bottom:4px;}",
       r + " .fp-mm-t{font-size:13.5px;white-space:pre-wrap;margin-bottom:6px;}",
-      r + " .fp-mm-img{max-width:100%;max-height:200px;border-radius:8px;margin-bottom:6px;display:block;}",
+      r + " .fp-mm-img{max-width:100%;max-height:200px;border-radius:8px;margin-bottom:6px;display:block;cursor:pointer;}",
       r + " .fp-mm-f{font-size:11px;color:#8A949E;display:flex;justify-content:space-between;align-items:center;}",
       r + " .fp-mm-c{margin-top:6px;background:#F5F6F8;border-radius:6px;padding:6px 8px;font-size:12px;}",
       r + " .fp-sec{background:#FFF;border:1px solid #E3EAEF;border-radius:12px;padding:12px;margin-bottom:10px;}",
@@ -191,17 +191,19 @@
       r + " .fp-tab{flex:1;border:none;background:transparent;color:#73828E;display:flex;flex-direction:column;align-items:center;gap:2px;font-size:11px;padding:4px 0;cursor:pointer;}",
       r + " .fp-tab.active{color:#5B8DB8;font-weight:700;}",
       r + " .fp-mask{position:absolute;inset:0;background:rgba(15,23,42,.42);display:flex;align-items:flex-end;justify-content:center;z-index:20;}",
-      r + " .fp-modal{width:100%;max-height:86%;background:#FFF;border-radius:16px 16px 0 0;display:flex;flex-direction:column;overflow:hidden;}",
+      r + " .fp-modal{width:100%;max-height:88%;background:#FFF;border-radius:16px 16px 0 0;display:flex;flex-direction:column;overflow:hidden;}",
       r + " .fp-mh{display:flex;align-items:center;justify-content:space-between;padding:12px 14px;border-bottom:1px solid #EAEFF3;}",
       r + " .fp-mh h3{margin:0;font-size:15px;}",
-      r + " .fp-mb{padding:12px 14px 18px;overflow-y:auto;}"
+      r + " .fp-mb{padding:12px 14px 18px;overflow-y:auto;}",
+      r + " .fp-exp-img{width:100%;height:auto;border-radius:10px;border:1px solid #E3EAEF;display:block;margin-bottom:10px;-webkit-touch-callout:default;}",
+      r + " .fp-exp-tip{font-size:12px;color:#4A5A67;background:#F2F6FA;border-radius:8px;padding:8px 10px;margin-bottom:10px;}"
     ].join("\n");
   }
 
   window.RochePlugin.register({
     id: PLUGIN_ID,
     name: "捡手机文学",
-    version: "1.0.0",
+    version: "1.0.1",
     apps: [{
       id: APP_ID,
       name: "捡手机文学",
@@ -210,12 +212,12 @@
       async mount(container, roche) {
         var disposed = false, activeAudio = null;
         var styleEl = document.getElementById(STYLE_ID);
-        if (!styleEl) {
-          styleEl = document.createElement("style");
-          styleEl.id = STYLE_ID;
-          styleEl.textContent = buildStyles();
-          document.head.appendChild(styleEl);
-        }
+        if (styleEl && styleEl.parentNode) styleEl.parentNode.removeChild(styleEl);
+        styleEl = document.createElement("style");
+        styleEl.id = STYLE_ID;
+        styleEl.textContent = buildStyles();
+        document.head.appendChild(styleEl);
+
         var state = normalizeState(await roche.storage.get(STORAGE_KEY));
         if (disposed) return;
 
@@ -260,6 +262,47 @@
         function openModal(t, html, bind) { $("#fp-mt").textContent = t; $("#fp-mb").innerHTML = html; $("#fp-mask").hidden = false; if (bind) bind($("#fp-mb")); }
         function closeModal() { $("#fp-mask").hidden = true; $("#fp-mb").innerHTML = ""; }
 
+        function showImageSaveModal(srcUrl, filename, titleText) {
+          var fname = filename || "found-phone.png";
+          openModal(
+            titleText || "📷 保存图片",
+            '<div class="fp-exp-tip">📱 <b>手机端 / App 内请直接长按下方图片 → 保存到相册</b>；电脑端可点下方按钮下载或复制。</div>' +
+            '<img id="fp-exp-preview" class="fp-exp-img" src="' + esc(srcUrl) + '" alt="导出预览">' +
+            '<div style="display:flex;gap:8px;flex-wrap:wrap;">' +
+            '  <button id="fp-exp-dl" class="fp-pill primary" type="button">⬇ 尝试直接下载</button>' +
+            '  <button id="fp-exp-copy" class="fp-pill green" type="button">📋 复制图片</button>' +
+            '</div>',
+            function (mb) {
+              mb.querySelector("#fp-exp-dl").onclick = function () {
+                try {
+                  var a = document.createElement("a");
+                  a.href = srcUrl;
+                  a.download = fname;
+                  a.rel = "noopener";
+                  a.style.display = "none";
+                  document.body.appendChild(a);
+                  a.click();
+                  setTimeout(function () { if (a.parentNode) a.parentNode.removeChild(a); }, 800);
+                  toast("已触发下载（若 App 内无反应，请长按图片保存）");
+                } catch (e) {
+                  toast("请直接长按上方图片保存到相册");
+                }
+              };
+              mb.querySelector("#fp-exp-copy").onclick = async function () {
+                try {
+                  if (!navigator.clipboard || typeof ClipboardItem === "undefined") throw new Error("当前环境不支持复制图片");
+                  var resp = await fetch(srcUrl);
+                  var blob = await resp.blob();
+                  await navigator.clipboard.write([new ClipboardItem({ [blob.type || "image/png"]: blob })]);
+                  toast("已复制图片到剪贴板");
+                } catch (e) {
+                  toast("请长按上方图片保存");
+                }
+              };
+            }
+          );
+        }
+
         async function genImage(prompt, done) {
           var p = String(prompt || "").trim();
           if (!p) { toast("请先输入画面描述"); return; }
@@ -269,7 +312,7 @@
             var url = extractUrl(res, ["url", "imageUrl", "dataUrl"]);
             if (!url) throw new Error("未返回图片地址");
             await done(url);
-            toast("图片已生成");
+            toast("图片已生成（点击图片可长按保存）");
           } catch (e) { toast("生图失败：" + ((e && e.message) || e)); }
           finally { setBusy(""); }
         }
@@ -354,8 +397,8 @@
                 ctx.fillStyle = "#263038"; ctx.font = "26px -apple-system,'PingFang SC',sans-serif"; ctx.fillText(it.t, 44, y + 26); y += 38;
               } else y += 22;
             });
-            var a = document.createElement("a"); a.download = (proj.title || "found-phone") + ".png"; a.href = cv.toDataURL("image/png"); a.click();
-            toast("已生成高清 PNG 并触发下载");
+            var dataUrl = cv.toDataURL("image/png");
+            showImageSaveModal(dataUrl, (proj.title || "found-phone") + ".png", "📷 导出长图（长按保存）");
           } catch (e) { toast("导出失败：" + ((e && e.message) || e)); }
         }
 
@@ -378,7 +421,7 @@
               if (m.type === "system") return '<div class="fp-sys">' + esc(m.text) + '</div>';
               var s = getChar(proj, m.senderId), isMe = !!(s && s.isMe), dn = s ? (s.handle || s.name) : "角色";
               var tr = m.tr ? '<div class="fp-tr">' + esc(m.tr) + '</div>' : '';
-              var bi = m.type === "image" && m.imageUrl ? '<img class="fp-img" src="' + esc(m.imageUrl) + '" alt="图">'
+              var bi = m.type === "image" && m.imageUrl ? '<img class="fp-img" data-preview-img="' + esc(m.imageUrl) + '" src="' + esc(m.imageUrl) + '" alt="图">'
                 : (m.type === "voice" ? '<button class="fp-vbtn" data-vp="' + esc(m.id) + '" type="button">🔊 ' + (m.duration || 5) + '″</button><div class="fp-vtxt">' + esc(m.text) + '</div>' + tr : esc(m.text) + tr);
               return '<div class="fp-row' + (isMe ? " me" : "") + '">' + avHtml(s, dn) + '<div class="fp-col">' +
                 (ui.pmode === "group" && !isMe ? '<div class="fp-nm">' + esc(dn) + '</div>' : '') +
@@ -403,7 +446,7 @@
               var a = getChar(proj, mm.authorId), an = a ? (a.handle || a.name) : "匿名";
               var cm = (mm.comments || []).length ? '<div class="fp-mm-c">' + mm.comments.map(function (c) { var u = getChar(proj, c.authorId); return '<div><b>' + esc(u ? (u.handle || u.name) : "评论") + '</b>：' + esc(c.text) + '</div>'; }).join("") + '</div>' : '';
               return '<div class="fp-mm">' + avHtml(a, an) + '<div class="fp-mm-b"><div class="fp-mm-a">' + esc(an) + '</div><div class="fp-mm-t">' + esc(mm.text) + (mm.tr ? '<div class="fp-tr">' + esc(mm.tr) + '</div>' : '') + '</div>' +
-                (mm.imageUrl ? '<img class="fp-mm-img" src="' + esc(mm.imageUrl) + '" alt="图">' : '') +
+                (mm.imageUrl ? '<img class="fp-mm-img" data-preview-img="' + esc(mm.imageUrl) + '" src="' + esc(mm.imageUrl) + '" alt="图">' : '') +
                 '<div class="fp-mm-f"><span>' + esc(mm.timeLabel || fmtDateShort(mm.at)) + '</span><button class="fp-pill" data-mmi="' + esc(mm.id) + '" type="button">🎨 配图</button></div>' + cm + '</div></div>';
             }).join("") : '<div class="fp-empty">当前章节暂无朋友圈动态</div>';
             body = '<div class="' + skin + '"><div class="fp-cover" style="' + hbg + '"><span style="color:#FFF;font-weight:700;margin-right:8px;text-shadow:0 1px 4px rgba(0,0,0,.45);">' + esc(h ? (h.handle || h.name) : "朋友圈") + '</span>' + (h ? avHtml(h, h.name) : '') + '</div>' + list + '</div>';
@@ -422,6 +465,9 @@
           main.innerHTML = seg + bar + body;
           main.querySelectorAll("[data-pm]").forEach(function (b) { b.onclick = function () { ui.pmode = b.dataset.pm; render(); }; });
           main.querySelectorAll("[data-tpl]").forEach(function (b) { b.onclick = async function () { proj.template = b.dataset.tpl; await save(); render(); }; });
+          main.querySelectorAll("[data-preview-img]").forEach(function (img) {
+            img.onclick = function () { showImageSaveModal(img.dataset.previewImg, "found-phone-image.png", "🖼 查看与保存图片"); };
+          });
           $("#fp-exp").onclick = function () { exportPng(proj, ch); };
 
           if (ui.pmode === "single" || ui.pmode === "group") {
